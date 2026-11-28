@@ -470,6 +470,22 @@ function ParametersPanel({ draft, onDraftChange, onApply, dirty }) {
       <label className="param-checkbox">
         <input
           type="checkbox"
+          checked={draft.tierEnabled}
+          onChange={e => set('tierEnabled', e.target.checked)}
+        />
+        단계매도 사용 (이격도 40% 전에 1단에서 일부 먼저 매도, 40%에서는 기존대로 70%)
+      </label>
+      <div className="param-grid">
+        {numField('1단 이격도', draft.tierDisp, v => set('tierDisp', v), { min: 10, max: 39, step: 1, unit: '%', disabled: !draft.tierEnabled })}
+        {numField('1단 매도 비율', draft.tierSellFrac * 100, v => set('tierSellFrac', v / 100), { min: 1, max: 70, step: 1, unit: '%', disabled: !draft.tierEnabled })}
+        {numField('재장전 이격도', draft.tierResetDisp, v => set('tierResetDisp', v), { min: -20, max: 35, step: 1, unit: '% 미만', disabled: !draft.tierEnabled })}
+      </div>
+
+      <div className="param-divider" />
+
+      <label className="param-checkbox">
+        <input
+          type="checkbox"
           checked={draft.regimeEnabled}
           onChange={e => set('regimeEnabled', e.target.checked)}
         />
@@ -757,7 +773,12 @@ function SellStatusPanel({ settings }) {
         <StatusItem label="TQQQ 현재가" value={`$${s.priceUSD.toFixed(2)}`} />
         <StatusItem label={`RSI(14) — 기준 ≥ ${s.sellRsi}`} value={s.rsiNow.toFixed(1)} tone={s.rsiMet ? 'ok' : undefined} />
         <StatusItem label="180일 이격도" value={`${s.dispNow.toFixed(1)}%`} tone={s.dispMet ? 'ok' : undefined} />
-        <StatusItem label="이격도 40% 도달가" value={`$${s.targetPrice.toFixed(2)} (${s.neededPct >= 0 ? '+' : ''}${s.neededPct.toFixed(1)}%)`} />
+        <StatusItem label="이격도 40% 도달가" value={`${s.targetPrice.toFixed(2)} (${s.neededPct >= 0 ? '+' : ''}${s.neededPct.toFixed(1)}%)`} />
+        {s.tierDisp != null && (
+          <StatusItem label={`단계매도 1단 — 이격도 ${s.tierDisp}% 도달가 (${Math.round(s.tierSellFrac * 100)}% 매도)`}
+            value={`${s.tierTargetPrice.toFixed(2)} (${s.tierTargetPrice >= s.priceUSD ? '+' : ''}${((s.tierTargetPrice / s.priceUSD - 1) * 100).toFixed(1)}%)`}
+            tone={s.dispNow > s.tierDisp ? 'ok' : undefined} />
+        )}
       </div>
 
       <div className="sub-heading" style={{ color: '#9ca3af' }}>목표가 도달 기간별 예상 RSI (기준 ≥ {s.sellRsi})</div>
@@ -1164,6 +1185,12 @@ function BacktestDetail({ window: win, settings }) {
             <span className="value">{stats.relaxedSellCount}/{stats.sellCount}회</span>
           </div>
         )}
+        {settings.tierEnabled && (
+          <div className="stat-item">
+            <span className="label">1단 매도</span>
+            <span className="value">{stats.tierSellCount}/{stats.sellCount}회</span>
+          </div>
+        )}
         {settings.regimeEnabled && (
           <div className="stat-item">
             <span className="label">국면 잠금</span>
@@ -1289,7 +1316,7 @@ function BacktestDetail({ window: win, settings }) {
             <th>RSI</th>
             <th>이격도</th>
             <th>POOL잔액</th>
-            {settings.relaxEnabled && <th>구분</th>}
+            {(settings.relaxEnabled || settings.tierEnabled) && <th>구분</th>}
           </tr>
         </thead>
         <tbody>
@@ -1304,8 +1331,8 @@ function BacktestDetail({ window: win, settings }) {
               <td>{t.rsi.toFixed(1)}</td>
               <td>{t.disp.toFixed(1)}%</td>
               <td>{fmtB(t.poolAfter)}</td>
-              {settings.relaxEnabled && (
-                <td style={{ color: t.relaxed ? '#f59e0b' : '#9ca3af' }}>{t.relaxed ? '완화' : '기본'}</td>
+              {(settings.relaxEnabled || settings.tierEnabled) && (
+                <td style={{ color: t.relaxed ? '#f59e0b' : t.tier === 1 ? '#38bdf8' : '#9ca3af' }}>{t.relaxed ? '완화' : t.tier === 1 ? '1단' : '기본'}</td>
               )}
             </tr>
           ))}

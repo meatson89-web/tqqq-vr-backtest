@@ -146,6 +146,12 @@ export const DEFAULT_SETTINGS = {
   // 기준을 낮춰서 매도(수익률 25% 기준은 유지), 매도 비율도 relaxSellFrac로 축소.
   // 46개 롤링 구간 스윕 검증값(평균 총자산 +1.8%, 2018-08 미스 케이스 해결)이 기본값.
   relaxEnabled: true, relaxMonths: 7, relaxRsiDrop: 0, relaxDispDrop: 12, relaxSellFrac: 0.05,
+  // 단계매도: 이격도 40%(기본 매도)에 못 닿고 꺾이는 상승을 위해 tierDisp%에서 먼저
+  // tierSellFrac만 판다(RSI·수익률 25% 조건은 기본 매도와 같음). 1단·2단(기본 70%)은
+  // 상승 한 번에 한 번씩만 걸리고, 이격도가 tierResetDisp% 아래로 내려오면 다시 걸린다.
+  // 23창 재측정(2026-11-29, 35%/20%/재장전 20%): 평균 +0.1%, 실제 12창 -1.1%(4승 6패),
+  // MDD +0.3%p. 성과 개선이 아니라 비용 거의 없이 일부라도 실현하는 절충안.
+  tierEnabled: false, tierDisp: 35, tierSellFrac: 0.20, tierResetDisp: 20,
   // 조정예상매도 — 검증 후 기각. 기본 OFF로 두고 근거만 남긴다.
   //
   // 문제의식은 옳았다. 횡보·저성장 국면에서는 고정기준(이격도>40 AND RSI>=73)에
@@ -574,6 +580,12 @@ export function runFinalBacktest(startDate, endDate, settings = DEFAULT_SETTINGS
   const relaxRsiDrop = booster.relaxRsiDrop ?? DEFAULT_SETTINGS.relaxRsiDrop;
   const relaxDispDrop = booster.relaxDispDrop ?? DEFAULT_SETTINGS.relaxDispDrop;
   const relaxSellFrac = booster.relaxSellFrac ?? DEFAULT_SETTINGS.relaxSellFrac;
+  // 단계매도: [1단 이격도, 비율], [기본 이격도, 70%]. tierFired는 상승 한 번에 단마다 한 번.
+  const sellTiers = booster.tierEnabled
+    ? [[booster.tierDisp ?? DEFAULT_SETTINGS.tierDisp, booster.tierSellFrac ?? DEFAULT_SETTINGS.tierSellFrac], [SELL_DISP, 0.70]]
+    : null;
+  const tierResetDisp = booster.tierResetDisp ?? DEFAULT_SETTINGS.tierResetDisp;
+  const tierFired = sellTiers ? sellTiers.map(() => false) : null;
   const relaxDays = relaxMonths * TRADING_DAYS_PER_MONTH;
 
   const taxEnabled = booster.taxEnabled ?? DEFAULT_SETTINGS.taxEnabled;
@@ -724,9 +736,23 @@ export function runFinalBacktest(startDate, endDate, settings = DEFAULT_SETTINGS
         : sellMode === 'OR' ? (rsiOk || dispOk)
         : sellMode === 'RSI' ? rsiOk
         : dispOk;
+      if (sellTiers && !isNaN(disp) && disp < tierResetDisp) tierFired.fill(false);
+      let tierPick = -1;
+      if (sellTiers && cooldown <= 0 && ret >= 0.25 && !isNaN(rsi) && rsi >= SELL_RSI && !isNaN(disp))
+        for (let t = sellTiers.length - 1; t >= 0; t--) if (!tierFired[t] && disp > sellTiers[t][0]) { tierPick = t; break; }
       if (cooldown > 0) {
         cooldown--;
-      } else if (sellCond && ret >= 0.25) {
+      } else if (tierPick >= 0) {
+        for (let t = 0; t <= tierPick; t++) tierFired[t] = true;
+        const sellShares = shares * sellTiers[tierPick][1];
+        realizedGain += sellShares * (netPrice - avgCost);
+        shares -= sellShares;
+        pool += sellShares * netPrice;
+        cooldown = 10;
+        sellNo++;
+        lastSellIdx = i;
+        trades.push({ date, priceUSD, returnPct: ret * 100, rsi, disp, poolAfter: pool, sellNo, relaxed: false, tier: tierPick === 0 ? 1 : 2 });
+      } else if (sellCond && ret >= 0.25 && (!sellTiers || (relaxActive && !(rsi >= SELL_RSI && disp > SELL_DISP)))) {
         // A sell that would have fired at the normal RSI/이격도 bar anyway keeps
         // the normal 70% sell size; only a sell that needed the relaxed bar
         // uses the smaller relaxSellFrac.
@@ -896,6 +922,7 @@ export function runFinalBacktest(startDate, endDate, settings = DEFAULT_SETTINGS
     marketOffCount: marketOffTrades.length,
     marketOffSoldKRW: marketOffTrades.reduce((a, t) => a + t.soldKRW, 0),
     relaxedSellCount: trades.filter(t => t.relaxed).length,
+    tierSellCount: trades.filter(t => t.tier === 1).length,
     antCount: antTrades.length,
     antSoldKRW: antTrades.reduce((a, t) => a + t.soldKRW, 0),
     days,
@@ -1100,6 +1127,9 @@ export function getSellConditionStatus(settings = DEFAULT_SETTINGS) {
   return {
     date: TQQQ_DATA[lastIdx][0], priceUSD, rsiNow, dispNow, ma180,
     targetPrice, neededPct,
+    tierDisp: settings.tierEnabled ? (settings.tierDisp ?? DEFAULT_SETTINGS.tierDisp) : null,
+    tierTargetPrice: ma180 * (1 + (settings.tierDisp ?? DEFAULT_SETTINGS.tierDisp) / 100),
+    tierSellFrac: settings.tierSellFrac ?? DEFAULT_SETTINGS.tierSellFrac,
     rsiMet: rsiNow >= SELL_RSI, dispMet: dispNow > SELL_DISP,
     sellRsi: SELL_RSI, sellDisp: SELL_DISP,
     scenarios,
