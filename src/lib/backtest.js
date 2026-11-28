@@ -151,7 +151,8 @@ export const DEFAULT_SETTINGS = {
   // 상승 한 번에 한 번씩만 걸리고, 이격도가 tierResetDisp% 아래로 내려오면 다시 걸린다.
   // 23창 재측정(2026-11-29, 35%/20%/재장전 20%): 평균 +0.1%, 실제 12창 -1.1%(4승 6패),
   // MDD +0.3%p. 성과 개선이 아니라 비용 거의 없이 일부라도 실현하는 절충안.
-  tierEnabled: false, tierDisp: 35, tierSellFrac: 0.20, tierResetDisp: 20,
+  // 2026-11-29 사용자 결정으로 기본 켜짐.
+  tierEnabled: true, tierDisp: 35, tierSellFrac: 0.20, tierResetDisp: 20,
   // 조정예상매도 — 검증 후 기각. 기본 OFF로 두고 근거만 남긴다.
   //
   // 문제의식은 옳았다. 횡보·저성장 국면에서는 고정기준(이격도>40 AND RSI>=73)에
