@@ -147,10 +147,12 @@ export const DEFAULT_SETTINGS = {
   // 46개 롤링 구간 스윕 검증값(평균 총자산 +1.8%, 2018-08 미스 케이스 해결)이 기본값.
   relaxEnabled: true, relaxMonths: 7, relaxRsiDrop: 0, relaxDispDrop: 12, relaxSellFrac: 0.05,
   // 단계매도: 이격도 40%(기본 매도)에 못 닿고 꺾이는 상승을 위해 tierDisp%에서 먼저
-  // tierSellFrac만 판다(RSI·수익률 25% 조건은 기본 매도와 같음). 1단·2단(기본 70%)은
-  // 상승 한 번에 한 번씩만 걸리고, 이격도가 tierResetDisp% 아래로 내려오면 다시 걸린다.
-  // 23창 재측정(2026-11-29, 35%/20%/재장전 20%): 평균 +0.1%, 실제 12창 -1.1%(4승 6패),
-  // MDD +0.3%p. 성과 개선이 아니라 비용 거의 없이 일부라도 실현하는 절충안.
+  // tierSellFrac만 판다(RSI·수익률 25% 조건은 기본 매도와 같음). 1단은 상승 한 번에 한 번만
+  // 걸리고 이격도가 tierResetDisp% 아래로 내려오면 다시 걸린다. 2단(기본 70%)은 끈 상태와
+  // 똑같이 쿨다운 뒤 반복해서 걸린다.
+  // 23창 재측정(2026-11-29, 35%/20%/RSI 73/재장전 20%): 끄기 대비 평균 -0.8%, 실제 12창 -2.4%
+  // (1승 8패), MDD +0.3%p. 성과 개선이 아니라 비용을 내고 40% 전에 일부라도 실현하는 절충안.
+  // 1단 RSI 60~82 스윕에서 실제 창 평균이 0 이상인 값은 없었다.
   // 2026-11-29 사용자 결정으로 기본 켜짐.
   tierEnabled: true, tierDisp: 35, tierSellFrac: 0.20, tierResetDisp: 20,
   // 조정예상매도 — 검증 후 기각. 기본 OFF로 두고 근거만 남긴다.
@@ -740,7 +742,11 @@ export function runFinalBacktest(startDate, endDate, settings = DEFAULT_SETTINGS
       if (sellTiers && !isNaN(disp) && disp < tierResetDisp) tierFired.fill(false);
       let tierPick = -1;
       if (sellTiers && cooldown <= 0 && ret >= 0.25 && !isNaN(rsi) && rsi >= SELL_RSI && !isNaN(disp))
-        for (let t = sellTiers.length - 1; t >= 0; t--) if (!tierFired[t] && disp > sellTiers[t][0]) { tierPick = t; break; }
+        for (let t = sellTiers.length - 1; t >= 0; t--) {
+          // 마지막 단(기본 매도)은 반복 가능 — 끈 상태의 70% 매도와 같게 둔다.
+          const armed = t === sellTiers.length - 1 || !tierFired[t];
+          if (armed && disp > sellTiers[t][0]) { tierPick = t; break; }
+        }
       if (cooldown > 0) {
         cooldown--;
       } else if (tierPick >= 0) {
