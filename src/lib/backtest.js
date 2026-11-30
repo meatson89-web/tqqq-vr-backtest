@@ -145,7 +145,8 @@ export const DEFAULT_SETTINGS = {
   // 완화매도: 마지막 수익실현 매도 후 relaxMonths개월 이상 지나면 RSI/이격도
   // 기준을 낮춰서 매도(수익률 25% 기준은 유지), 매도 비율도 relaxSellFrac로 축소.
   // 46개 롤링 구간 스윕 검증값(평균 총자산 +1.8%, 2018-08 미스 케이스 해결)이 기본값.
-  relaxEnabled: true, relaxMonths: 7, relaxRsiDrop: 0, relaxDispDrop: 12, relaxSellFrac: 0.05,
+  // 2026-11-30 사용자 요청으로 기본 꺼짐(체크박스로 켤 수 있음).
+  relaxEnabled: false, relaxMonths: 7, relaxRsiDrop: 0, relaxDispDrop: 12, relaxSellFrac: 0.05,
   // 단계매도: 이격도 40%(기본 매도)에 못 닿고 꺾이는 상승을 위해 tierDisp%에서 먼저
   // tierSellFrac만 판다(RSI·수익률 25% 조건은 기본 매도와 같음). 1단은 상승 한 번에 한 번만
   // 걸리고 이격도가 tierResetDisp% 아래로 내려오면 다시 걸린다. 2단(기본 70%)은 끈 상태와
