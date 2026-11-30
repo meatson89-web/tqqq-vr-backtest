@@ -110,7 +110,8 @@ export const DEFAULT_SETTINGS = {
   // (새 창 실행 한정 0.03~0.06억). 23창 5승/3패/15무, 평균 +1.94%, 최악 -4.77%,
   // MDD·내 구간 불변. 단 G4 부트스트랩 95% CI는 0을 포함(사건 집중형 변경).
   // 되돌리려면 lookback: 60 한 줄. 상세: '전략 변경 · 2026-09-06 · 부스터 고점 1년.txt'
-  enabled: true, lookback: 252, drawdownPct: 30, ratioPct: 100,
+  // 2026-11-30 사용자 결정으로 기본 50%. 23창 100% 대비 평균 -2.8%, 실제 창 -5.3%(4승 9패), MDD +0.2%p.
+  enabled: true, lookback: 252, drawdownPct: 30, ratioPct: 50,
   // 부스터 확인 주 수(실험, 기본 1=기존): N주 연속으로 발동 조건이 선 수요일에
   // 유지된 경우에만 ratioPct로 올린다. 미확정 주는 평상시 재투자율로 산다.
   // boostConfirmMode 'unlocked'는 잠금(추세국면/선행) 상태의 주는 연속 카운트에
