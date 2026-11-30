@@ -47,7 +47,7 @@ const rulesOf = settings => [
   { label: 'RSI(14)', value: `≥ ${settings.sellRsi}` },
   { label: '수익률 기준', value: '≥ 25%' },
   { label: '매도 비율', value: '주식 70%' },
-  { label: '단계매도', value: settings.tierEnabled ? `이격도 > ${settings.tierDisp}% → ${Math.round(settings.tierSellFrac * 100)}% 먼저` : '사용 안 함' },
+  { label: '단계매도', value: settings.tierEnabled ? `이격도 > ${settings.tierDisp}% · RSI ≥ ${settings.tierRsi} → ${Math.round(settings.tierSellFrac * 100)}% 먼저` : '사용 안 함' },
   { label: '매도 쿨다운', value: '10거래일' },
   { label: '과열 스로틀', value: 'RSI ≥ 70 → POOL 0%' },
   { label: '추세국면', value: settings.regimeEnabled ? `QQQ < ${settings.regimeMaLen}일선 → POOL 정지` : '사용 안 함' },
@@ -299,7 +299,7 @@ function StrategyInfo() {
         </p>
         <p>
           <b>단계매도(기본 켜짐, 2026-11-29)</b> — 이격도 40%에 못 닿고 꺾이는 상승에서도 일부는 실현하려는 절충안입니다.
-          이격도가 35%를 넘으면(RSI ≥ 73, 수익률 25% 조건은 같음) 보유 주식의 20%를 먼저 팔고, 40%를 넘으면 기존대로 70%를 팝니다.
+          이격도가 35%를 넘으면(RSI ≥ 73, 수익률 25% 조건은 같음. 1단 RSI는 입력 칸에서 바꿀 수 있고, 2단은 기본 매도 RSI를 그대로 씀) 보유 주식의 20%를 먼저 팔고, 40%를 넘으면 기존대로 70%를 팝니다.
           두 단계는 상승 한 번에 한 번씩만 걸리고, 이격도가 20% 아래로 내려오면 다시 걸립니다.
           두 번째 단계(40%·70%)는 끈 상태와 똑같이 쿨다운 10거래일 뒤 다시 걸립니다.
           {' '}<b>검증(23창 기준)</b> — 끄기 대비 평균 <b>-0.8%</b>, 중앙 -0.1%, 실제 데이터 12창 평균 <b>-2.4%</b>(1개 개선·8개 악화),
@@ -490,6 +490,7 @@ function ParametersPanel({ draft, onDraftChange, onApply, dirty }) {
       </label>
       <div className="param-grid">
         {numField('1단 이격도', draft.tierDisp, v => set('tierDisp', v), { min: 10, max: 39, step: 1, unit: '%', disabled: !draft.tierEnabled })}
+        {numField('1단 RSI', draft.tierRsi, v => set('tierRsi', v), { min: 50, max: 90, step: 1, unit: '이상', disabled: !draft.tierEnabled })}
         {numField('1단 매도 비율', draft.tierSellFrac * 100, v => set('tierSellFrac', v / 100), { min: 1, max: 70, step: 1, unit: '%', disabled: !draft.tierEnabled })}
         {numField('재장전 이격도', draft.tierResetDisp, v => set('tierResetDisp', v), { min: -20, max: 35, step: 1, unit: '% 미만', disabled: !draft.tierEnabled })}
       </div>
@@ -788,7 +789,7 @@ function SellStatusPanel({ settings }) {
         <StatusItem label="180일 이격도" value={`${s.dispNow.toFixed(1)}%`} tone={s.dispMet ? 'ok' : undefined} />
         <StatusItem label="이격도 40% 도달가" value={`${s.targetPrice.toFixed(2)} (${s.neededPct >= 0 ? '+' : ''}${s.neededPct.toFixed(1)}%)`} />
         {s.tierDisp != null && (
-          <StatusItem label={`단계매도 1단 — 이격도 ${s.tierDisp}% 도달가 (${Math.round(s.tierSellFrac * 100)}% 매도)`}
+          <StatusItem label={`단계매도 1단 — 이격도 ${s.tierDisp}% 도달가 (RSI ≥ ${s.tierRsi}, ${Math.round(s.tierSellFrac * 100)}% 매도)`}
             value={`${s.tierTargetPrice.toFixed(2)} (${s.tierTargetPrice >= s.priceUSD ? '+' : ''}${((s.tierTargetPrice / s.priceUSD - 1) * 100).toFixed(1)}%)`}
             tone={s.dispNow > s.tierDisp ? 'ok' : undefined} />
         )}

@@ -155,7 +155,8 @@ export const DEFAULT_SETTINGS = {
   // (1승 8패), MDD +0.3%p. 성과 개선이 아니라 비용을 내고 40% 전에 일부라도 실현하는 절충안.
   // 1단 RSI 60~82 스윕에서 실제 창 평균이 0 이상인 값은 없었다.
   // 2026-11-29 사용자 결정으로 기본 켜짐.
-  tierEnabled: true, tierDisp: 35, tierSellFrac: 0.20, tierResetDisp: 20,
+  // tierRsi: 1단 RSI 임계(2026-11-30 입력 가능하게 분리, 기본 73 = 기본 매도와 같음). 2단은 sellRsi 고정.
+  tierEnabled: true, tierDisp: 35, tierSellFrac: 0.20, tierResetDisp: 20, tierRsi: 73,
   // 조정예상매도 — 검증 후 기각. 기본 OFF로 두고 근거만 남긴다.
   //
   // 문제의식은 옳았다. 횡보·저성장 국면에서는 고정기준(이격도>40 AND RSI>=73)에
@@ -585,8 +586,9 @@ export function runFinalBacktest(startDate, endDate, settings = DEFAULT_SETTINGS
   const relaxDispDrop = booster.relaxDispDrop ?? DEFAULT_SETTINGS.relaxDispDrop;
   const relaxSellFrac = booster.relaxSellFrac ?? DEFAULT_SETTINGS.relaxSellFrac;
   // 단계매도: [1단 이격도, 비율], [기본 이격도, 70%]. tierFired는 상승 한 번에 단마다 한 번.
+  // 각 단 = [이격도, 비율, RSI 임계]. 2단 RSI는 기본 매도 RSI(SELL_RSI) 고정.
   const sellTiers = booster.tierEnabled
-    ? [[booster.tierDisp ?? DEFAULT_SETTINGS.tierDisp, booster.tierSellFrac ?? DEFAULT_SETTINGS.tierSellFrac], [SELL_DISP, 0.70]]
+    ? [[booster.tierDisp ?? DEFAULT_SETTINGS.tierDisp, booster.tierSellFrac ?? DEFAULT_SETTINGS.tierSellFrac, booster.tierRsi ?? DEFAULT_SETTINGS.tierRsi], [SELL_DISP, 0.70, booster.sellRsi ?? DEFAULT_SETTINGS.sellRsi]]
     : null;
   const tierResetDisp = booster.tierResetDisp ?? DEFAULT_SETTINGS.tierResetDisp;
   const tierFired = sellTiers ? sellTiers.map(() => false) : null;
@@ -742,11 +744,11 @@ export function runFinalBacktest(startDate, endDate, settings = DEFAULT_SETTINGS
         : dispOk;
       if (sellTiers && !isNaN(disp) && disp < tierResetDisp) tierFired.fill(false);
       let tierPick = -1;
-      if (sellTiers && cooldown <= 0 && ret >= 0.25 && !isNaN(rsi) && rsi >= SELL_RSI && !isNaN(disp))
+      if (sellTiers && cooldown <= 0 && ret >= 0.25 && !isNaN(rsi) && !isNaN(disp))
         for (let t = sellTiers.length - 1; t >= 0; t--) {
           // 마지막 단(기본 매도)은 반복 가능 — 끈 상태의 70% 매도와 같게 둔다.
           const armed = t === sellTiers.length - 1 || !tierFired[t];
-          if (armed && disp > sellTiers[t][0]) { tierPick = t; break; }
+          if (armed && disp > sellTiers[t][0] && rsi >= sellTiers[t][2]) { tierPick = t; break; }
         }
       if (cooldown > 0) {
         cooldown--;
@@ -1138,6 +1140,7 @@ export function getSellConditionStatus(settings = DEFAULT_SETTINGS) {
     tierDisp: settings.tierEnabled ? (settings.tierDisp ?? DEFAULT_SETTINGS.tierDisp) : null,
     tierTargetPrice: ma180 * (1 + (settings.tierDisp ?? DEFAULT_SETTINGS.tierDisp) / 100),
     tierSellFrac: settings.tierSellFrac ?? DEFAULT_SETTINGS.tierSellFrac,
+    tierRsi: settings.tierRsi ?? DEFAULT_SETTINGS.tierRsi,
     rsiMet: rsiNow >= SELL_RSI, dispMet: dispNow > SELL_DISP,
     sellRsi: SELL_RSI, sellDisp: SELL_DISP,
     scenarios,
